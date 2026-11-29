@@ -18,11 +18,27 @@ jobs:
       - run: mkdir www && cp index.html manifest.json sw.js icon-192.png icon-512.png www/
       - run: npm install
       - run: npx cap add android
-      - run: mkdir assets && cp icon-1024.png assets/icon-only.png && cp icon-fg.png assets/icon-foreground.png
-      - run: npm install -D @capacitor/assets
-      - run: npx capacitor-assets generate --android --iconBackgroundColor '#2f6b3f' --iconBackgroundColorDark '#2f6b3f'
-        continue-on-error: true
       - run: npx cap sync android
+      - name: Icone do app
+        continue-on-error: true
+        run: |
+          pip install pillow
+          python3 - <<'PY'
+          from PIL import Image
+          import os
+          res='android/app/src/main/res'
+          full=Image.open('icon-1024.png').convert('RGBA')
+          fg=Image.open('icon-fg.png').convert('RGBA')
+          for d,(l,f) in {'mdpi':(48,108),'hdpi':(72,162),'xhdpi':(96,216),'xxhdpi':(144,324),'xxxhdpi':(192,432)}.items():
+              p=res+'/mipmap-'+d
+              if not os.path.isdir(p):
+                  continue
+              full.resize((l,l),Image.LANCZOS).save(p+'/ic_launcher.png')
+              full.resize((l,l),Image.LANCZOS).save(p+'/ic_launcher_round.png')
+              fg.resize((f,f),Image.LANCZOS).save(p+'/ic_launcher_foreground.png')
+          os.makedirs(res+'/values',exist_ok=True)
+          open(res+'/values/ic_launcher_background.xml','w').write('<?xml version="1.0" encoding="utf-8"?><resources><color name="ic_launcher_background">#2f6b3f</color></resources>')
+          PY
       - run: cd android && chmod +x gradlew && ./gradlew assembleDebug
       - uses: actions/upload-artifact@v4
         with:
