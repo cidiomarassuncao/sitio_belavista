@@ -1,4 +1,4 @@
-<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>Usucapião do Sítio</title><link rel="manifest" href="manifest.json"><meta name="theme-color" content="#2f6b3f"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png"><style>
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><script>var APP_VERSION=3;(function(){try{var v=+localStorage.getItem('usuc_ota_v')||0,h=localStorage.getItem('usuc_ota');if(h&&v>APP_VERSION&&!window.__ota){window.__ota=1;document.open();document.write(h);document.close()}}catch(e){}})();</script><title>Usucapião do Sítio</title><link rel="manifest" href="manifest.json"><meta name="theme-color" content="#2f6b3f"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png"><style>
 :root{--bg:#f6f5f1;--card:#fff;--tx:#1d1d1b;--mu:#6b6a64;--ac:#2f6b3f;--bd:#e2e0d8;--rd:#b3261e;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
 @media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#171815;--card:#222320;--tx:#ecebe5;--mu:#9a998f;--ac:#6fbf86;--bd:#34352f;--rd:#f2827a;color-scheme:dark}}
 :root[data-theme="dark"]{--bg:#171815;--card:#222320;--tx:#ecebe5;--mu:#9a998f;--ac:#6fbf86;--bd:#34352f;--rd:#f2827a;color-scheme:dark}
@@ -78,7 +78,7 @@ if(tab=='ger'){
 h+=`<div class="card"><h2>Nova pasta geral</h2><input id="gc" placeholder="Ex.: Matrícula, Plantas e memoriais, Certidões"><button class="p" onclick="addGeral()">Criar pasta</button></div>`;
 h+=S.geral.map(g=>`<div class="card"><b>📁 ${esc(g.cat)}</b>${files(g.files,`Gc('${g.id}').files`)}${up(`Gc('${g.id}').files`,'＋ Anexar')}<div><button class="x" style="margin-top:8px" onclick="if(confirm('Excluir pasta?')){S.geral=S.geral.filter(x=>x.id!='${g.id}');save();render()}">Excluir pasta</button></div></div>`).join('')||'<p class="mu">Crie pastas para organizar a documentação do processo.</p>';
 }
-if(tab=='bkp'){h+=`<div class="card"><h2>Backup dos dados</h2><p class="mu">Os dados ficam só neste aparelho. Exporte um backup de vez em quando e guarde no Drive ou no e-mail. Para trocar de celular, importe o arquivo.</p><button class="p" onclick="exportar()">⬇️ Exportar backup (dados e arquivos)</button><br><br>${up('[]','⬆️ Importar backup').replace('multiple hidden onchange="addFiles([],this)"','hidden accept=".json" onchange="importar(this)"')}</div>`}
+if(tab=='bkp'){h+=`<div class="card"><h2>Backup dos dados</h2><p class="mu">Os dados ficam só neste aparelho. Exporte um backup de vez em quando e guarde no Drive ou no e-mail. Para trocar de celular, importe o arquivo.</p><button class="p" onclick="exportar()">⬇️ Exportar backup (dados e arquivos)</button><br><br><button onclick="checkUpdate(true)">🔄 Verificar atualização (v${APP_VERSION})</button><br><br>${up('[]','⬆️ Importar backup').replace('multiple hidden onchange="addFiles([],this)"','hidden accept=".json" onchange="importar(this)"')}</div>`}
 $('#app').innerHTML=h}
 async function exportar(){const out={S,F:{}},ids=[];S.parts.forEach(p=>ids.push(...p.docs));S.desp.forEach(d=>ids.push(...d.guias,...d.comps));S.geral.forEach(g=>ids.push(...g.files));ids.push(...S.imovel.docs);
 for(const f of ids){const b=await fget(f.id);if(b)out.F[f.id]=await new Promise(r=>{const fr=new FileReader();fr.onload=()=>r(fr.result);fr.readAsDataURL(b)})}
@@ -86,5 +86,11 @@ const nm='usucapiao-backup-'+new Date().toISOString().slice(0,10)+'.json',bl=new
 if(NAT())return saveShare(nm,bl);const a=document.createElement('a');a.href=URL.createObjectURL(bl);a.download=nm;a.click()}
 async function importar(inp){const f=inp.files[0];if(!f||!confirm('Isto substitui os dados atuais. Continuar?'))return;try{const j=JSON.parse(await f.text());for(const id in j.F)await fput(id,await(await fetch(j.F[id])).blob());S=j.S;S.imovel=S.imovel||{};S.imovel.docs=S.imovel.docs||[];save();render()}catch(e){alert('Arquivo inválido')}}
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+const REMOTE='https://raw.githubusercontent.com/cidiomarassuncao/sitio_belavista/main/index.html';
+async function checkUpdate(manual){try{const r=await fetch(REMOTE+'?t='+Date.now(),{cache:'no-store'});if(!r.ok)throw 0;const t=await r.text(),m=t.match(/var APP_VERSION=(\d+)/);
+if(!m||+m[1]<=APP_VERSION){if(manual)alert('Você já está na versão mais recente (v'+APP_VERSION+')');return}
+localStorage.setItem('usuc_ota',t);localStorage.setItem('usuc_ota_v',m[1]);
+const b=document.createElement('div');b.style.cssText='position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom,0px));background:var(--ac);color:#fff;padding:14px;border-radius:12px;text-align:center;z-index:9;cursor:pointer';b.textContent='🔄 Nova versão disponível (v'+m[1]+'). Toque para atualizar';b.onclick=()=>location.reload();document.body.appendChild(b)}catch(e){if(manual)alert('Não foi possível verificar. Confira a internet.')}}
 render();
+if(NAT())checkUpdate();
 </script></body></html>
