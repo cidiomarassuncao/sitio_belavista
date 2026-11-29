@@ -8,6 +8,7 @@ nav{display:flex;gap:6px;overflow-x:auto;margin-bottom:12px}nav button{flex:1;wh
 button,.btn{border:1px solid var(--bd);background:var(--card);color:var(--tx);border-radius:8px;padding:8px 12px;font:inherit;cursor:pointer}
 button.on,button.p{background:var(--ac);color:#fff;border-color:var(--ac)}button.x{color:var(--rd)}
 .card{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:12px;margin-bottom:10px}
+textarea{width:100%;padding:8px;border:1px solid var(--bd);border-radius:8px;background:var(--bg);color:var(--tx);font:inherit;margin:3px 0 8px;min-height:70px}
 input,select{width:100%;padding:8px;border:1px solid var(--bd);border-radius:8px;background:var(--bg);color:var(--tx);font:inherit;margin:3px 0 8px}
 label{font-size:12px;color:var(--mu)}.g{display:grid;grid-template-columns:1fr 1fr;gap:0 8px}
 .mu{color:var(--mu);font-size:13px}.row{display:flex;justify-content:space-between;gap:8px;align-items:center;padding:4px 0}
@@ -34,7 +35,7 @@ async function addFiles(list,inp){for(const f of inp.files){const id=uid();await
 const NAT=()=>!!(window.Capacitor&&Capacitor.isNativePlatform&&Capacitor.isNativePlatform());
 async function saveShare(name,blob){try{const b64=await new Promise(r=>{const fr=new FileReader();fr.onload=()=>r(fr.result.split(',')[1]);fr.readAsDataURL(blob)});
 const{Filesystem,Share}=Capacitor.Plugins;const w=await Filesystem.writeFile({path:name.replace(/[\\/:*?"<>|]/g,'_'),data:b64,directory:'CACHE'});await Share.share({title:name,url:w.uri})}catch(e){if(!/cancel/i.test(String(e&&e.message||e)))alert('Não foi possível abrir/salvar o arquivo')}}
-const nameOf=id=>{const all=[];S.parts.forEach(p=>all.push(...p.docs));S.desp.forEach(d=>all.push(...d.guias,...d.comps));S.geral.forEach(g=>all.push(...g.files));return(all.find(f=>f.id==id)||{}).name||'arquivo'};
+const nameOf=id=>{const all=[];S.parts.forEach(p=>all.push(...p.docs));S.desp.forEach(d=>all.push(...d.guias,...d.comps));S.geral.forEach(g=>all.push(...g.files));all.push(...S.imovel.docs);return(all.find(f=>f.id==id)||{}).name||'arquivo'};
 async function openF(id){const b=await fget(id);if(!b)return;if(NAT())return saveShare(nameOf(id),b);window.open(URL.createObjectURL(b),'_blank')}
 function delF(list,id){const i=list.findIndex(x=>x.id==id);if(i>-1&&confirm('Remover arquivo?')){list.splice(i,1);fdel(id);save();render()}}
 const files=(list,key)=>list.map(f=>`<div class="f"><a onclick="openF('${f.id}')">📎 ${esc(f.name)}</a><button class="x" onclick="delF(${key},'${f.id}')">✕</button></div>`).join('');
@@ -42,6 +43,8 @@ const up=(key,label)=>`<label class="btn" style="display:inline-block;margin-top
 const P=id=>S.parts.find(p=>p.id==id);
 const tot=()=>S.parts.reduce((a,p)=>a+(+p.area||0),0);
 const pct=p=>tot()?(+p.area||0)/tot():0;
+S.imovel=S.imovel||{};S.imovel.docs=S.imovel.docs||[];
+function setI(k,v){S.imovel[k]=v;save();if(k=='area')render()}
 function setTab(t){tab=t;open=null;render()}
 function addPart(){const g=k=>$('#'+k).value.trim();if(!g('n')){alert('Informe o nome');return}
 S.parts.push({id:uid(),nome:g('n'),cpf:g('c'),rg:g('r'),civil:g('ec'),tel:g('t'),email:g('em'),end:g('en'),area:+g('a')||0,docs:[]});save();render()}
@@ -53,8 +56,12 @@ function delDesp(id){if(confirm('Excluir despesa?')){S.desp=S.desp.filter(d=>d.i
 function addGeral(){const n=$('#gc').value.trim();if(n)S.geral.push({id:uid(),cat:n,files:[]});save();render()}
 const D=id=>S.desp.find(d=>d.id==id),Gc=id=>S.geral.find(g=>g.id==id);
 function render(){
-$('#nav').innerHTML=[['parts','👥 Pessoas'],['desp','🧾 Despesas'],['rat','⚖️ Rateio'],['ger','📁 Geral'],['bkp','💾 Backup']].map(([k,l])=>`<button class="${tab==k?'on':''}" onclick="setTab('${k}')">${l}</button>`).join('');
+$('#nav').innerHTML=[['imv','🏡 Imóvel'],['parts','👥 Pessoas'],['desp','🧾 Despesas'],['rat','⚖️ Rateio'],['ger','📁 Geral'],['bkp','💾 Backup']].map(([k,l])=>`<button class="${tab==k?'on':''}" onclick="setTab('${k}')">${l}</button>`).join('');
 let h='';
+if(tab=='imv'){const I=S.imovel,inp=(k,l,t)=>`<div><label>${l}</label><input ${t?`type="${t}"`:''} value="${esc(I[k])}" onchange="setI('${k}',this.value)"></div>`,ta=(k,l)=>`<label>${l}</label><textarea onchange="setI('${k}',this.value)">${esc(I[k])}</textarea>`;
+const sp=tot(),ar=+I.area||0;
+h+=`<div class="card"><h2>Dados do imóvel</h2>${inp('nome','Nome do imóvel')}<div class="g">${inp('matricula','Matrícula')}${inp('cartorio','Cartório de registro')}${inp('ccir','CCIR (INCRA)')}${inp('itr','NIRF (ITR)')}${inp('car','CAR')}${inp('posse','Início da posse','date')}${inp('municipio','Município')}${inp('uf','UF')}</div>${inp('end','Endereço / localização')}<label>Área total (mesma unidade da metragem dos participantes)</label><input type="number" step="any" inputmode="decimal" value="${I.area??''}" onchange="setI('area',this.value)">${ar?`<div class="mu" style="margin-bottom:8px">Soma das metragens dos participantes: ${sp} (${(sp/ar*100).toFixed(1)}% da área total)${sp>ar?' ⚠️ passa da área total':''}</div>`:''}${ta('confrontantes','Confrontantes (norte, sul, leste, oeste)')}<div class="g">${inp('processo','Nº do processo')}${inp('vara','Comarca / vara')}</div>${ta('obs','Observações')}</div>
+<div class="card"><h2>📂 Documentos do imóvel (${I.docs.length})</h2><div class="mu">Matrícula, CCIR, ITR, planta, memorial descritivo, ART…</div>${files(I.docs,'S.imovel.docs')}${up('S.imovel.docs','＋ Anexar documentos do imóvel')}</div>`}
 if(tab=='parts'){
 h+=`<div class="card"><h2>Novo participante</h2><label>Nome completo</label><input id="n"><div class="g"><div><label>CPF</label><input id="c" inputmode="numeric"></div><div><label>RG</label><input id="r"></div><div><label>Estado civil</label><input id="ec"></div><div><label>Telefone</label><input id="t" type="tel"></div></div><label>E-mail</label><input id="em" type="email"><label>Endereço</label><input id="en"><label>Metragem (m² ou hectares, mesma unidade para todos)</label><input id="a" type="number" step="any" inputmode="decimal"><button class="p" onclick="addPart()">Adicionar</button></div>`;
 h+=S.parts.map(p=>`<div class="card"><div class="row"><b>${esc(p.nome)}</b><span class="mu">${(pct(p)*100).toFixed(2)}%</span></div><div class="mu">CPF ${esc(p.cpf)||'—'} · RG ${esc(p.rg)||'—'} · ${esc(p.civil)||'—'}<br>${esc(p.tel)} ${esc(p.email)}<br>${esc(p.end)}</div><label>Metragem</label><input type="number" step="any" value="${p.area}" onchange="updArea('${p.id}',this.value)"><details ${open==p.id?'open':''} ontoggle="if(this.open)open='${p.id}'"><summary>📂 Pasta de documentos (${p.docs.length})</summary>${files(p.docs,`P('${p.id}').docs`)}${up(`P('${p.id}').docs`,'＋ Anexar documentos pessoais')}</details><button class="x" style="margin-top:8px" onclick="delPart('${p.id}')">Excluir</button></div>`).join('')||'<p class="mu">Nenhum participante ainda.</p>';
@@ -73,11 +80,11 @@ h+=S.geral.map(g=>`<div class="card"><b>📁 ${esc(g.cat)}</b>${files(g.files,`G
 }
 if(tab=='bkp'){h+=`<div class="card"><h2>Backup dos dados</h2><p class="mu">Os dados ficam só neste aparelho. Exporte um backup de vez em quando e guarde no Drive ou no e-mail. Para trocar de celular, importe o arquivo.</p><button class="p" onclick="exportar()">⬇️ Exportar backup (dados e arquivos)</button><br><br>${up('[]','⬆️ Importar backup').replace('multiple hidden onchange="addFiles([],this)"','hidden accept=".json" onchange="importar(this)"')}</div>`}
 $('#app').innerHTML=h}
-async function exportar(){const out={S,F:{}},ids=[];S.parts.forEach(p=>ids.push(...p.docs));S.desp.forEach(d=>ids.push(...d.guias,...d.comps));S.geral.forEach(g=>ids.push(...g.files));
+async function exportar(){const out={S,F:{}},ids=[];S.parts.forEach(p=>ids.push(...p.docs));S.desp.forEach(d=>ids.push(...d.guias,...d.comps));S.geral.forEach(g=>ids.push(...g.files));ids.push(...S.imovel.docs);
 for(const f of ids){const b=await fget(f.id);if(b)out.F[f.id]=await new Promise(r=>{const fr=new FileReader();fr.onload=()=>r(fr.result);fr.readAsDataURL(b)})}
 const nm='usucapiao-backup-'+new Date().toISOString().slice(0,10)+'.json',bl=new Blob([JSON.stringify(out)],{type:'application/json'});
 if(NAT())return saveShare(nm,bl);const a=document.createElement('a');a.href=URL.createObjectURL(bl);a.download=nm;a.click()}
-async function importar(inp){const f=inp.files[0];if(!f||!confirm('Isto substitui os dados atuais. Continuar?'))return;try{const j=JSON.parse(await f.text());for(const id in j.F)await fput(id,await(await fetch(j.F[id])).blob());S=j.S;save();render()}catch(e){alert('Arquivo inválido')}}
+async function importar(inp){const f=inp.files[0];if(!f||!confirm('Isto substitui os dados atuais. Continuar?'))return;try{const j=JSON.parse(await f.text());for(const id in j.F)await fput(id,await(await fetch(j.F[id])).blob());S=j.S;S.imovel=S.imovel||{};S.imovel.docs=S.imovel.docs||[];save();render()}catch(e){alert('Arquivo inválido')}}
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 render();
 </script></body></html>
