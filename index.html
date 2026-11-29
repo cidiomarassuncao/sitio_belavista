@@ -31,7 +31,11 @@ async function fput(id,b){try{const d=await DB();return new Promise(r=>{const t=
 async function fget(id){try{const d=await DB();return new Promise(r=>{const q=d.transaction('f').objectStore('f').get(id);q.onsuccess=()=>r(q.result);q.onerror=()=>r()})}catch(e){}}
 async function fdel(id){try{const d=await DB();d.transaction('f','readwrite').objectStore('f').delete(id)}catch(e){}}
 async function addFiles(list,inp){for(const f of inp.files){const id=uid();await fput(id,f);list.push({id,name:f.name})}save();render()}
-async function openF(id){const b=await fget(id);if(b)window.open(URL.createObjectURL(b),'_blank')}
+const NAT=()=>!!(window.Capacitor&&Capacitor.isNativePlatform&&Capacitor.isNativePlatform());
+async function saveShare(name,blob){try{const b64=await new Promise(r=>{const fr=new FileReader();fr.onload=()=>r(fr.result.split(',')[1]);fr.readAsDataURL(blob)});
+const{Filesystem,Share}=Capacitor.Plugins;const w=await Filesystem.writeFile({path:name.replace(/[\\/:*?"<>|]/g,'_'),data:b64,directory:'CACHE'});await Share.share({title:name,url:w.uri})}catch(e){if(!/cancel/i.test(String(e&&e.message||e)))alert('Não foi possível abrir/salvar o arquivo')}}
+const nameOf=id=>{const all=[];S.parts.forEach(p=>all.push(...p.docs));S.desp.forEach(d=>all.push(...d.guias,...d.comps));S.geral.forEach(g=>all.push(...g.files));return(all.find(f=>f.id==id)||{}).name||'arquivo'};
+async function openF(id){const b=await fget(id);if(!b)return;if(NAT())return saveShare(nameOf(id),b);window.open(URL.createObjectURL(b),'_blank')}
 function delF(list,id){const i=list.findIndex(x=>x.id==id);if(i>-1&&confirm('Remover arquivo?')){list.splice(i,1);fdel(id);save();render()}}
 const files=(list,key)=>list.map(f=>`<div class="f"><a onclick="openF('${f.id}')">📎 ${esc(f.name)}</a><button class="x" onclick="delF(${key},'${f.id}')">✕</button></div>`).join('');
 const up=(key,label)=>`<label class="btn" style="display:inline-block;margin-top:4px">${label}<input type="file" multiple hidden onchange="addFiles(${key},this)"></label>`;
@@ -71,7 +75,8 @@ if(tab=='bkp'){h+=`<div class="card"><h2>Backup dos dados</h2><p class="mu">Os d
 $('#app').innerHTML=h}
 async function exportar(){const out={S,F:{}},ids=[];S.parts.forEach(p=>ids.push(...p.docs));S.desp.forEach(d=>ids.push(...d.guias,...d.comps));S.geral.forEach(g=>ids.push(...g.files));
 for(const f of ids){const b=await fget(f.id);if(b)out.F[f.id]=await new Promise(r=>{const fr=new FileReader();fr.onload=()=>r(fr.result);fr.readAsDataURL(b)})}
-const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(out)],{type:'application/json'}));a.download='usucapiao-backup-'+new Date().toISOString().slice(0,10)+'.json';a.click()}
+const nm='usucapiao-backup-'+new Date().toISOString().slice(0,10)+'.json',bl=new Blob([JSON.stringify(out)],{type:'application/json'});
+if(NAT())return saveShare(nm,bl);const a=document.createElement('a');a.href=URL.createObjectURL(bl);a.download=nm;a.click()}
 async function importar(inp){const f=inp.files[0];if(!f||!confirm('Isto substitui os dados atuais. Continuar?'))return;try{const j=JSON.parse(await f.text());for(const id in j.F)await fput(id,await(await fetch(j.F[id])).blob());S=j.S;save();render()}catch(e){alert('Arquivo inválido')}}
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 render();
