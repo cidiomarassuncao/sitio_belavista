@@ -18,6 +18,10 @@ jobs:
       - run: mkdir www && cp index.html manifest.json sw.js icon-192.png icon-512.png www/
       - run: npm install
       - run: npx cap add android
+      - run: mkdir assets && cp icon-1024.png assets/icon-only.png && cp icon-fg.png assets/icon-foreground.png
+      - run: npm install -D @capacitor/assets
+      - run: npx capacitor-assets generate --android --iconBackgroundColor '#2f6b3f' --iconBackgroundColorDark '#2f6b3f'
+        continue-on-error: true
       - run: npx cap sync android
       - run: cd android && chmod +x gradlew && ./gradlew assembleDebug
       - uses: actions/upload-artifact@v4
