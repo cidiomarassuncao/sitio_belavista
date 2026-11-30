@@ -1,4 +1,4 @@
-<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><script>var APP_VERSION=5;(function(){try{var v=+localStorage.getItem('usuc_ota_v')||0,h=localStorage.getItem('usuc_ota');if(h&&v>APP_VERSION&&!window.__ota){window.__ota=1;document.open();document.write(h);document.close()}}catch(e){}})();</script><title>Usucapião do Sítio</title><link rel="manifest" href="manifest.json"><meta name="theme-color" content="#2f6b3f"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png"><style>
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><script>var APP_VERSION=6;(function(){try{var v=+localStorage.getItem('usuc_ota_v')||0,h=localStorage.getItem('usuc_ota');if(h&&v>APP_VERSION&&!window.__ota){window.__ota=1;document.open();document.write(h);document.close()}}catch(e){}})();</script><title>Usucapião do Sítio</title><link rel="manifest" href="manifest.json"><meta name="theme-color" content="#2f6b3f"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png"><style>
 :root{--bg:#f6f5f1;--card:#fff;--tx:#1d1d1b;--mu:#6b6a64;--ac:#2f6b3f;--bd:#e2e0d8;--rd:#b3261e;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
 @media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#171815;--card:#222320;--tx:#ecebe5;--mu:#9a998f;--ac:#6fbf86;--bd:#34352f;--rd:#f2827a;color-scheme:dark}}
 :root[data-theme="dark"]{--bg:#171815;--card:#222320;--tx:#ecebe5;--mu:#9a998f;--ac:#6fbf86;--bd:#34352f;--rd:#f2827a;color-scheme:dark}
@@ -61,8 +61,7 @@ return o}
 //OCR-END
 let pend=[];
 const loadJS=u=>new Promise((r,j)=>{if(document.querySelector('script[src="'+u+'"]'))return r();const e=document.createElement('script');e.src=u;e.onload=r;e.onerror=()=>j(new Error('Sem internet para carregar o leitor'));document.head.appendChild(e)});
-async function lerCNH(inp){const f=inp.files[0];if(!f)return;const st=$('#ocrst'),say=m=>{st.textContent=m};let w;
-try{say('Carregando o leitor (precisa de internet na primeira vez)…');
+async function extrair(f,say){let w;try{say('Carregando o leitor (precisa de internet na primeira vez)…');
 await loadJS('https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js');
 const pdf=f.type=='application/pdf'||/\.pdf$/i.test(f.name),cv=document.createElement('canvas');
 if(pdf){const U='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/';await loadJS(U+'pdf.min.js');pdfjsLib.GlobalWorkerOptions.workerSrc=U+'pdf.worker.min.js';
@@ -76,12 +75,28 @@ await w.setParameters({tessedit_pageseg_mode:'7',tessedit_char_whitelist:wl||''}
 const cp=(await g('cpf','0123456789.-')).replace(/\D/g,'');
 if(cp.length==11&&cpfOk(cp)){o={cpf:fmtCpf(cp),nome:nomeLimpo(await g('nome')),rg:(await g('rg')).replace(/[^\w ]/g,'').trim(),cnh:(await g('reg','0123456789')).replace(/\D/g,''),pai:nomeLimpo(await g('pai')),mae:nomeLimpo(await g('mae')),...parseNasc(await g('nasc'))}}}
 if(!o.cpf){await w.setParameters({tessedit_pageseg_mode:'6',tessedit_char_whitelist:''});o=parseFull((await w.recognize(cv)).data.text)}
+return o}finally{try{w&&await w.terminate()}catch(e){}}}
+const CAMPOS={nome:'Nome',cpf:'CPF',rg:'RG',nasc:'Nascimento',nat:'Naturalidade',pai:'Pai',mae:'Mãe',cnh:'CNH'};
+const dig=x=>String(x||'').replace(/\D/g,'');
+async function anexar(p,f){const fid=uid();await fput(fid,f);p.docs.push({id:fid,name:f.name})}
+async function aplicar(p,o){const mud=Object.keys(CAMPOS).filter(k=>o[k]&&o[k]!=p[k]);
+if(!mud.length){alert('Nada novo para atualizar neste documento.');return false}
+if(p.cpf&&o.cpf&&dig(p.cpf)!=dig(o.cpf)&&!confirm('O CPF lido ('+o.cpf+') é diferente do cadastrado ('+p.cpf+'). Aplicar mesmo assim?'))return false;
+if(!confirm('Atualizar o cadastro de '+p.nome+'?\n\n'+mud.map(k=>CAMPOS[k]+': '+(p[k]||'—')+' → '+o[k]).join('\n')))return false;
+mud.forEach(k=>p[k]=o[k]);return true}
+async function lerParaPessoa(inp,id){const f=inp.files[0];if(!f)return;const p=P(id),st=$('#ocr_'+id);
+try{await anexar(p,f);save();const o=await extrair(f,m=>{st.textContent=m});await aplicar(p,o);save();render()}
+catch(e){alert('Arquivo anexado, mas não foi possível ler os dados: '+(e&&e.message||'erro'));render()}
+inp.value=''}
+async function lerCNH(inp){const f=inp.files[0];if(!f)return;const st=$('#ocrst'),say=m=>{st.textContent=m};
+try{const o=await extrair(f,say),m=o.cpf&&S.parts.find(p=>dig(p.cpf)==dig(o.cpf));
+if(m){await anexar(m,f);await aplicar(m,o);save();render();return}
 const M={nome:'n',cpf:'c',rg:'r',nasc:'nasc',nat:'nat',pai:'pai',mae:'mae',cnh:'cnh'};let n=0;
 for(const k in M)if(o[k]){$('#'+M[k]).value=o[k];n++}
 const id=uid();await fput(id,f);pend=[{id,name:f.name}];
 say(n?'✅ '+n+' campos preenchidos. Confira os dados abaixo (a leitura pode errar) e toque em Adicionar. O arquivo vai para a pasta da pessoa.':'Não consegui ler os dados. Tente uma imagem mais nítida ou preencha à mão.')}
 catch(e){say('Não foi possível ler: '+(e&&e.message||'erro')+'. Preencha à mão.')}
-finally{try{w&&await w.terminate()}catch(e){}inp.value=''}}
+inp.value=''}
 let editP=null,editD=null;
 function setTab(t){tab=t;open=null;editP=editD=null;render()}
 const PF=[['nome','Nome completo'],['cpf','CPF'],['rg','RG'],['civil','Estado civil'],['tel','Telefone'],['email','E-mail'],['end','Endereço'],['nasc','Nascimento'],['nat','Naturalidade'],['pai','Nome do pai'],['mae','Nome da mãe'],['cnh','Nº registro CNH']];
@@ -107,7 +122,7 @@ h+=`<div class="card"><h2>Dados do imóvel</h2>${inp('nome','Nome do imóvel')}<
 <div class="card"><h2>📂 Documentos do imóvel (${I.docs.length})</h2><div class="mu">Matrícula, CCIR, ITR, planta, memorial descritivo, ART…</div>${files(I.docs,'S.imovel.docs')}${up('S.imovel.docs','＋ Anexar documentos do imóvel')}</div>`}
 if(tab=='parts'){
 h+=`<div class="card"><h2>📷 Ler CNH</h2><div class="mu">Escolha a CNH digital (PDF) ou uma foto nítida. O app lê os dados no próprio aparelho e preenche o cadastro abaixo.</div><label class="btn" style="display:inline-block;margin-top:6px">Selecionar CNH<input type="file" accept="image/*,application/pdf" hidden onchange="lerCNH(this)"></label><div id="ocrst" class="mu" style="margin-top:6px"></div></div><div class="card"><h2>Novo participante</h2><label>Nome completo</label><input id="n"><div class="g"><div><label>CPF</label><input id="c" inputmode="numeric"></div><div><label>RG</label><input id="r"></div><div><label>Estado civil</label><input id="ec"></div><div><label>Telefone</label><input id="t" type="tel"></div><div><label>Nascimento</label><input id="nasc"></div><div><label>Naturalidade</label><input id="nat"></div><div><label>Nome do pai</label><input id="pai"></div><div><label>Nome da mãe</label><input id="mae"></div><div><label>Nº registro CNH</label><input id="cnh" inputmode="numeric"></div></div><label>E-mail</label><input id="em" type="email"><label>Endereço</label><input id="en"><label>Metragem (m² ou hectares, mesma unidade para todos)</label><input id="a" type="number" step="any" inputmode="decimal"><button class="p" onclick="addPart()">Adicionar</button></div>`;
-h+=S.parts.map(p=>editP==p.id?peForm(p):`<div class="card"><div class="row"><b>${esc(p.nome)}</b><span class="mu">${(pct(p)*100).toFixed(2)}%</span></div><div class="mu">CPF ${esc(p.cpf)||'—'} · RG ${esc(p.rg)||'—'} · ${esc(p.civil)||'—'}<br>${p.nasc?'Nasc. '+esc(p.nasc)+' · '+esc(p.nat)+'<br>':''}${p.pai||p.mae?'Filiação: '+esc(p.pai)+' e '+esc(p.mae)+'<br>':''}${p.cnh?'CNH '+esc(p.cnh)+'<br>':''}${esc(p.tel)} ${esc(p.email)}<br>${esc(p.end)}</div><label>Metragem</label><input type="number" step="any" value="${p.area}" onchange="updArea('${p.id}',this.value)"><details ${open==p.id?'open':''} ontoggle="if(this.open)open='${p.id}'"><summary>📂 Pasta de documentos (${p.docs.length})</summary>${files(p.docs,`P('${p.id}').docs`)}${up(`P('${p.id}').docs`,'＋ Anexar documentos pessoais')}</details><button style="margin-top:8px" onclick="editP='${p.id}';render()">✏️ Editar</button> <button class="x" style="margin-top:8px" onclick="delPart('${p.id}')">Excluir</button></div>`).join('')||'<p class="mu">Nenhum participante ainda.</p>';
+h+=S.parts.map(p=>editP==p.id?peForm(p):`<div class="card"><div class="row"><b>${esc(p.nome)}</b><span class="mu">${(pct(p)*100).toFixed(2)}%</span></div><div class="mu">CPF ${esc(p.cpf)||'—'} · RG ${esc(p.rg)||'—'} · ${esc(p.civil)||'—'}<br>${p.nasc?'Nasc. '+esc(p.nasc)+' · '+esc(p.nat)+'<br>':''}${p.pai||p.mae?'Filiação: '+esc(p.pai)+' e '+esc(p.mae)+'<br>':''}${p.cnh?'CNH '+esc(p.cnh)+'<br>':''}${esc(p.tel)} ${esc(p.email)}<br>${esc(p.end)}</div><label>Metragem</label><input type="number" step="any" value="${p.area}" onchange="updArea('${p.id}',this.value)"><details ${open==p.id?'open':''} ontoggle="if(this.open)open='${p.id}'"><summary>📂 Pasta de documentos (${p.docs.length})</summary>${files(p.docs,`P('${p.id}').docs`)}${up(`P('${p.id}').docs`,'＋ Anexar documentos pessoais')} <label class="btn" style="display:inline-block;margin-top:4px">🔍 Ler CNH e atualizar cadastro<input type="file" accept="image/*,application/pdf" hidden onchange="lerParaPessoa(this,'${p.id}')"></label><div class="mu" id="ocr_${p.id}"></div></details><button style="margin-top:8px" onclick="editP='${p.id}';render()">✏️ Editar</button> <button class="x" style="margin-top:8px" onclick="delPart('${p.id}')">Excluir</button></div>`).join('')||'<p class="mu">Nenhum participante ainda.</p>';
 }
 if(tab=='desp'){
 h+=`<div class="card"><h2>Nova despesa</h2><label>Descrição</label><input id="dd" placeholder="Ex.: Taxa judicial, georreferenciamento"><div class="g"><div><label>Valor (R$)</label><input id="dv" type="number" step="0.01" inputmode="decimal"></div><div><label>Data</label><input id="dt" type="date"></div></div><label>Quem pagou</label><select id="dp"><option value="">— não informado —</option>${S.parts.map(p=>`<option value="${p.id}">${esc(p.nome)}</option>`).join('')}</select><button class="p" onclick="addDesp()">Adicionar</button></div>`;
