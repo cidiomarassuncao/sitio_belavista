@@ -1,4 +1,4 @@
-<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><script>var APP_VERSION=6;(function(){try{var v=+localStorage.getItem('usuc_ota_v')||0,h=localStorage.getItem('usuc_ota');if(h&&v>APP_VERSION&&!window.__ota){window.__ota=1;document.open();document.write(h);document.close()}}catch(e){}})();</script><title>Usucapião do Sítio</title><link rel="manifest" href="manifest.json"><meta name="theme-color" content="#2f6b3f"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png"><style>
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><script>var APP_VERSION=7;(function(){try{var v=+localStorage.getItem('usuc_ota_v')||0,h=localStorage.getItem('usuc_ota');if(h&&v>APP_VERSION&&!window.__ota){window.__ota=1;document.open();document.write(h);document.close()}}catch(e){}})();</script><title>Usucapião do Sítio</title><link rel="manifest" href="manifest.json"><meta name="theme-color" content="#2f6b3f"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png"><style>
 :root{--bg:#f6f5f1;--card:#fff;--tx:#1d1d1b;--mu:#6b6a64;--ac:#2f6b3f;--bd:#e2e0d8;--rd:#b3261e;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
 @media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#171815;--card:#222320;--tx:#ecebe5;--mu:#9a998f;--ac:#6fbf86;--bd:#34352f;--rd:#f2827a;color-scheme:dark}}
 :root[data-theme="dark"]{--bg:#171815;--card:#222320;--tx:#ecebe5;--mu:#9a998f;--ac:#6fbf86;--bd:#34352f;--rd:#f2827a;color-scheme:dark}
@@ -69,11 +69,12 @@ const d=await pdfjsLib.getDocument({data:await f.arrayBuffer()}).promise,pg=awai
 else{const bm=await createImageBitmap(f);cv.width=bm.width;cv.height=bm.height;cv.getContext('2d').drawImage(bm,0,0)}
 say('Lendo o documento… pode levar um minuto');
 w=await Tesseract.createWorker('por');let o={};
-if(pdf){const B={nome:[166,259,450,277],nasc:[292,286,450,301],rg:[293,331,420,344],cpf:[292,358,382,374],reg:[384,358,470,374],pai:[292,404,525,420],mae:[292,429,525,446]};
-const g=async(k,wl)=>{const[x0,y0,x1,y1]=B[k],sx=cv.width/919,sy=cv.height/1300,c=document.createElement('canvas');c.width=(x1-x0)*sx*2;c.height=(y1-y0)*sy*2;c.getContext('2d').drawImage(cv,x0*sx,y0*sy,(x1-x0)*sx,(y1-y0)*sy,0,0,c.width,c.height);
-await w.setParameters({tessedit_pageseg_mode:'7',tessedit_char_whitelist:wl||''});return(await w.recognize(c)).data.text.trim().replace(/\s+/g,' ')};
-const cp=(await g('cpf','0123456789.-')).replace(/\D/g,'');
-if(cp.length==11&&cpfOk(cp)){o={cpf:fmtCpf(cp),nome:nomeLimpo(await g('nome')),rg:(await g('rg')).replace(/[^\w ]/g,'').trim(),cnh:(await g('reg','0123456789')).replace(/\D/g,''),pai:nomeLimpo(await g('pai')),mae:nomeLimpo(await g('mae')),...parseNasc(await g('nasc'))}}}
+if(pdf){const PR=[{nome:[.1806,.1992,.4896,.2131],nasc:[.3177,.22,.4896,.2315],rg:[.3188,.2546,.457,.2646],cpf:[.3177,.2754,.4157,.2877],reg:[.4179,.2754,.5114,.2877],pai:[.3177,.3108,.5712,.3231],mae:[.3177,.33,.5712,.3431]},
+{nome:[.12,.1305,.365,.1405],nasc:[.236,.1475,.455,.1565],rg:[.236,.1822,.38,.1912],cpf:[.236,.1995,.315,.2085],reg:[.32,.1995,.385,.2085],pai:[.236,.2335,.455,.2435],mae:[.236,.2523,.455,.2623]}];
+for(const B of PR){const g=async(k,wl)=>{const[x0,y0,x1,y1]=B[k],W=cv.width,H=cv.height,c=document.createElement('canvas');c.width=(x1-x0)*W*2;c.height=(y1-y0)*H*2;c.getContext('2d').drawImage(cv,x0*W,y0*H,(x1-x0)*W,(y1-y0)*H,0,0,c.width,c.height);
+await w.setParameters({tessedit_pageseg_mode:'7',tessedit_char_whitelist:wl||''});return(await w.recognize(c)).data.text.trim().replace(/\\s+/g,' ')};
+const cp=(await g('cpf','0123456789.-')).replace(/\\D/g,'');
+if(cp.length==11&&cpfOk(cp)){o={cpf:fmtCpf(cp),nome:nomeLimpo(await g('nome')),rg:(await g('rg')).replace(/[^\\w ]/g,'').trim(),cnh:(await g('reg','0123456789')).replace(/\\D/g,''),pai:nomeLimpo(await g('pai')),mae:nomeLimpo(await g('mae')),...parseNasc(await g('nasc'))};break}}}
 if(!o.cpf){await w.setParameters({tessedit_pageseg_mode:'6',tessedit_char_whitelist:''});o=parseFull((await w.recognize(cv)).data.text)}
 return o}finally{try{w&&await w.terminate()}catch(e){}}}
 const CAMPOS={nome:'Nome',cpf:'CPF',rg:'RG',nasc:'Nascimento',nat:'Naturalidade',pai:'Pai',mae:'Mãe',cnh:'CNH'};
