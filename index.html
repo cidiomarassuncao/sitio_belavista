@@ -1,4 +1,4 @@
-<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><script>var APP_VERSION=8;(function(){try{var v=+localStorage.getItem('usuc_ota_v')||0,h=localStorage.getItem('usuc_ota');if(h&&v>APP_VERSION&&!window.__ota){window.__ota=1;document.open();document.write(h);document.close()}}catch(e){}})();</script><title>Usucapião do Sítio</title><link rel="manifest" href="manifest.json"><meta name="theme-color" content="#2f6b3f"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png"><style>
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><script>var APP_VERSION=9;(function(){try{var v=+localStorage.getItem('usuc_ota_v')||0,h=localStorage.getItem('usuc_ota');if(h&&v>APP_VERSION&&!window.__ota){window.__ota=1;document.open();document.write(h);document.close()}}catch(e){}})();</script><title>Usucapião do Sítio</title><link rel="manifest" href="manifest.json"><meta name="theme-color" content="#2f6b3f"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png"><style>
 :root{--bg:#f6f5f1;--card:#fff;--tx:#1d1d1b;--mu:#6b6a64;--ac:#2f6b3f;--bd:#e2e0d8;--rd:#b3261e;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
 @media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#171815;--card:#222320;--tx:#ecebe5;--mu:#9a998f;--ac:#6fbf86;--bd:#34352f;--rd:#f2827a;color-scheme:dark}}
 :root[data-theme="dark"]{--bg:#171815;--card:#222320;--tx:#ecebe5;--mu:#9a998f;--ac:#6fbf86;--bd:#34352f;--rd:#f2827a;color-scheme:dark}
@@ -73,11 +73,12 @@ if(pdf){const PR=[{nome:[.1806,.1992,.4896,.2131],nasc:[.3177,.22,.4896,.2315],r
 {nome:[.12,.1305,.365,.1405],nasc:[.236,.1475,.455,.1565],rg:[.236,.1822,.38,.1912],cpf:[.236,.1995,.315,.2085],reg:[.32,.1995,.385,.2085],pai:[.236,.2335,.455,.2435],mae:[.236,.2523,.455,.2623]}];
 for(const B of PR){const g=async(k,wl)=>{const[x0,y0,x1,y1]=B[k],W=cv.width,H=cv.height,c=document.createElement('canvas');c.width=(x1-x0)*W*2;c.height=(y1-y0)*H*2;c.getContext('2d').drawImage(cv,x0*W,y0*H,(x1-x0)*W,(y1-y0)*H,0,0,c.width,c.height);
 await w.setParameters({tessedit_pageseg_mode:'7',tessedit_char_whitelist:wl||''});return(await w.recognize(c)).data.text.trim().replace(/\s+/g,' ')};
-const cp=num(await g('cpf','0123456789.-'));
-if(cp.length==11&&cpfOk(cp)){o={cpf:fmtCpf(cp),nome:nomeLimpo(await g('nome')),rg:(await g('rg')).replace(/[^\w ]/g,'').trim(),cnh:num(await g('reg','0123456789')),pai:nomeLimpo(await g('pai')),mae:nomeLimpo(await g('mae')),...parseNasc(await g('nasc')),modo:1};break}}}
+const cp=cpfIn(await g('cpf','0123456789.-'));
+if(cp){o={cpf:fmtCpf(cp),nome:nomeLimpo(await g('nome')),rg:(await g('rg')).replace(/[^\w ]/g,'').trim(),cnh:num(await g('reg','0123456789')).slice(-11),pai:nomeLimpo(await g('pai')),mae:nomeLimpo(await g('mae')),...parseNasc(await g('nasc')),modo:1};break}}}
 if(!o.cpf){await w.setParameters({tessedit_pageseg_mode:'6',tessedit_char_whitelist:''});o=parseFull((await w.recognize(cv)).data.text)}
 ['nome','pai','mae'].forEach(k=>{if(o[k]&&!(o[k].length>=8&&o[k].split(' ').length>=2))delete o[k]});return o}finally{try{w&&await w.terminate()}catch(e){}}}
 const CAMPOS={nome:'Nome',cpf:'CPF',rg:'RG',nasc:'Nascimento',nat:'Naturalidade',pai:'Pai',mae:'Mãe',cnh:'CNH'};
+const cpfIn=t=>{const m=t.match(/(\d{3})\.(\d{3})\.(\d{3})-(\d{2})/);if(m&&cpfOk(m.slice(1).join('')))return m.slice(1).join('');const d=num(t);for(let i=d.length-11;i>=0;i--)if(cpfOk(d.slice(i,i+11)))return d.slice(i,i+11);return''};
 const num=t=>t.replace(/[OQD]/g,'0').replace(/[Il|]/g,'1').replace(/S/g,'5').replace(/B/g,'8').replace(/Z/g,'2').replace(/\D/g,'');
 const dig=x=>String(x||'').replace(/\D/g,'');
 async function anexar(p,f){const fid=uid();await fput(fid,f);p.docs.push({id:fid,name:f.name})}
