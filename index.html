@@ -1,4 +1,4 @@
-<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><script>var APP_VERSION=10;(function(){try{var v=+localStorage.getItem('usuc_ota_v')||0,h=localStorage.getItem('usuc_ota');if(h&&v>APP_VERSION&&!window.__ota){if(localStorage.getItem('usuc_boot')=='1'){localStorage.setItem('usuc_bad',v);localStorage.removeItem('usuc_ota');localStorage.removeItem('usuc_ota_v');localStorage.removeItem('usuc_boot')}else{window.__ota=1;localStorage.setItem('usuc_boot','1');document.open();document.write(h);document.close()}}}catch(e){}})();</script><title>Usucapião do Sítio</title><link rel="manifest" href="manifest.json"><meta name="theme-color" content="#2f6b3f"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png"><style>
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><script>var APP_VERSION=11;(function(){try{var v=+localStorage.getItem('usuc_ota_v')||0,h=localStorage.getItem('usuc_ota');if(h&&v>APP_VERSION&&!window.__ota){if(localStorage.getItem('usuc_boot')=='1'){localStorage.setItem('usuc_bad',v);localStorage.removeItem('usuc_ota');localStorage.removeItem('usuc_ota_v');localStorage.removeItem('usuc_boot')}else{window.__ota=1;localStorage.setItem('usuc_boot','1');document.open();document.write(h);document.close()}}}catch(e){}})();</script><title>Usucapião do Sítio</title><link rel="manifest" href="manifest.json"><meta name="theme-color" content="#2f6b3f"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png"><style>
 :root{--bg:#f6f5f1;--card:#fff;--tx:#1d1d1b;--mu:#6b6a64;--ac:#2f6b3f;--bd:#e2e0d8;--rd:#b3261e;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
 @media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#171815;--card:#222320;--tx:#ecebe5;--mu:#9a998f;--ac:#6fbf86;--bd:#34352f;--rd:#f2827a;color-scheme:dark}}
 :root[data-theme="dark"]{--bg:#171815;--card:#222320;--tx:#ecebe5;--mu:#9a998f;--ac:#6fbf86;--bd:#34352f;--rd:#f2827a;color-scheme:dark}
@@ -36,9 +36,35 @@ const NAT=()=>!!(window.Capacitor&&Capacitor.isNativePlatform&&Capacitor.isNativ
 async function saveShare(name,blob){try{const b64=await new Promise(r=>{const fr=new FileReader();fr.onload=()=>r(fr.result.split(',')[1]);fr.readAsDataURL(blob)});
 const{Filesystem,Share}=Capacitor.Plugins;const w=await Filesystem.writeFile({path:name.replace(/[\\/:*?"<>|]/g,'_'),data:b64,directory:'CACHE'});await Share.share({title:name,url:w.uri})}catch(e){if(!/cancel/i.test(String(e&&e.message||e)))alert('Não foi possível abrir/salvar o arquivo')}}
 const nameOf=id=>{const all=[];S.parts.forEach(p=>all.push(...p.docs));S.desp.forEach(d=>all.push(...d.guias,...d.comps));S.geral.forEach(g=>all.push(...g.files));all.push(...S.imovel.docs);return(all.find(f=>f.id==id)||{}).name||'arquivo'};
-async function openF(id){const b=await fget(id);if(!b)return;if(NAT())return saveShare(nameOf(id),b);window.open(URL.createObjectURL(b),'_blank')}
+const IMGX=['png','jpg','jpeg','gif','webp','bmp','svg'];
+function externo(b,name){return NAT()?saveShare(name,b):window.open(URL.createObjectURL(b),'_blank')}
+async function openF(id){const b=await fget(id);if(!b){alert('Arquivo não encontrado neste aparelho.');return}
+const name=nameOf(id),ext=(name.split('.').pop()||'').toLowerCase(),t=b.type||'';
+const kind=(t=='application/pdf'||ext=='pdf')?'pdf':(/^image\/(png|jpe?g|gif|webp|bmp|svg)/.test(t)||IMGX.includes(ext))?'img':'other';
+if(kind=='other')return externo(b,name);openViewer(b,name,kind)}
+let vw=null;
+function closeViewer(fromPop){const o=document.getElementById('viewer');if(!o)return;if(vw&&vw.url)URL.revokeObjectURL(vw.url);o.remove();vw=null;document.body.style.overflow='';if(!fromPop&&history.state&&history.state.v)history.back()}
+window.addEventListener('popstate',()=>closeViewer(true));
+document.addEventListener('keydown',e=>{if(e.key=='Escape')closeViewer()});
+function openViewer(b,name,kind){closeViewer(true);const o=document.createElement('div');o.id='viewer';
+o.style.cssText='position:fixed;inset:0;z-index:100;background:var(--bg);display:flex;flex-direction:column';
+o.innerHTML=`<div style="display:flex;gap:6px;align-items:center;padding:8px 10px;padding-top:calc(8px + env(safe-area-inset-top,0px));border-bottom:1px solid var(--bd);background:var(--card)"><b style="flex:1;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(name)}</b><button onclick="vZoom(-.25)" aria-label="Diminuir">－</button><button onclick="vZoom(.25)" aria-label="Aumentar">＋</button><button onclick="vShare()" aria-label="Abrir em outro app">⤴</button><button class="x" onclick="closeViewer()" aria-label="Fechar">✕</button></div><div id="vbody" style="flex:1;overflow:auto;background:#555;padding:8px;-webkit-overflow-scrolling:touch"></div>`;
+document.body.appendChild(o);document.body.style.overflow='hidden';try{history.pushState({v:1},'')}catch(e){}
+vw={b,name,kind,zoom:1,tok:0};vRender()}
+function vZoom(d){if(!vw)return;vw.zoom=Math.min(4,Math.max(.5,vw.zoom+d));vRender()}
+function vShare(){if(vw)externo(vw.b,vw.name)}
+async function vRender(){const body=$('#vbody');if(!body||!vw)return;const my=vw,tok=++my.tok,w=Math.max(100,body.clientWidth-16)*my.zoom;
+const msg=t=>{body.innerHTML='<div style="color:#fff;text-align:center;padding:24px">'+t+'</div>'};
+if(my.kind=='img'){if(!my.url)my.url=URL.createObjectURL(my.b);body.innerHTML='';const im=new Image();im.onerror=()=>msg('Não foi possível exibir esta imagem. Toque em ⤴ para abrir em outro app.');im.src=my.url;im.style.cssText='display:block;margin:0 auto;background:#fff;max-width:none;width:'+w+'px';body.appendChild(im);return}
+msg('Carregando…');
+try{if(!my.doc){const U='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/';await loadJS(U+'pdf.min.js');pdfjsLib.GlobalWorkerOptions.workerSrc=U+'pdf.worker.min.js';my.doc=await pdfjsLib.getDocument({data:new Uint8Array(await my.b.arrayBuffer())}).promise}
+if(vw!==my||my.tok!==tok)return;body.innerHTML='';const dpr=Math.min(window.devicePixelRatio||1,2);
+for(let i=1;i<=my.doc.numPages;i++){const pg=await my.doc.getPage(i);if(vw!==my||my.tok!==tok)return;const v1=pg.getViewport({scale:1}),sc=w/v1.width,q=Math.min(dpr,4096/(v1.width*sc)),vp=pg.getViewport({scale:sc*q});
+const c=document.createElement('canvas');c.width=Math.floor(vp.width);c.height=Math.floor(vp.height);c.style.cssText='display:block;margin:0 auto 8px;background:#fff;width:'+w+'px;height:'+(v1.height*sc)+'px';body.appendChild(c);
+await pg.render({canvasContext:c.getContext('2d'),viewport:vp}).promise}}
+catch(e){if(vw===my&&my.tok===tok)msg('Não foi possível exibir este PDF aqui (precisa de internet na primeira vez). Toque em ⤴ para abrir em outro app.')}}
 function delF(list,id){const i=list.findIndex(x=>x.id==id);if(i>-1&&confirm('Remover arquivo?')){list.splice(i,1);fdel(id);save();render()}}
-const files=(list,key)=>list.map(f=>`<div class="f"><a onclick="openF('${f.id}')">📎 ${esc(f.name)}</a><button class="x" onclick="delF(${key},'${f.id}')">✕</button></div>`).join('');
+const files=(list,key)=>list.map(f=>`<div class="f"><a onclick="openF('${f.id}')">👁 ${esc(f.name)}</a><button class="x" onclick="delF(${key},'${f.id}')">✕</button></div>`).join('');
 const up=(key,label)=>`<label class="btn" style="display:inline-block;margin-top:4px">${label}<input type="file" multiple hidden onchange="addFiles(${key},this)"></label>`;
 const P=id=>S.parts.find(p=>p.id==id);
 const tot=()=>S.parts.reduce((a,p)=>a+(+p.area||0),0);
