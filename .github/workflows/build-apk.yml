@@ -6,6 +6,8 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -45,3 +47,10 @@ jobs:
         with:
           name: usucapiao-apk
           path: android/app/build/outputs/apk/debug/app-debug.apk
+      - name: Publicar o APK na pagina de Releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp android/app/build/outputs/apk/debug/app-debug.apk usucapiao-sitio.apk
+          gh release delete apk-atual --repo "$GITHUB_REPOSITORY" --yes --cleanup-tag || true
+          gh release create apk-atual usucapiao-sitio.apk --repo "$GITHUB_REPOSITORY" --title "APK atual" --notes "Ultimo APK compilado. Instale por cima do anterior." --latest
